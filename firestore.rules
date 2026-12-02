@@ -28,21 +28,60 @@ service cloud.firestore {
                    && request.resource.data.chat_ids.size() <= 20;
     }
     // Il modulo /candidature del sito scrive da browser anonimo.
-    // Solo create, e solo con consenso privacy e campi di lunghezza
-    // sensata: serve a non farsi riempire la collection di spazzatura.
     // Niente read dal web: le candidature si leggono dalla console e
     // dalla Cloud Function, che usa l'Admin SDK e ignora le regole.
+    //
+    // Ogni candidatura fa partire una mail di conferma dal Gmail aziendale
+    // verso l'indirizzo scritto nel modulo. Per questo la regola e' stretta:
+    //  - email: un solo indirizzo, formato normale, niente virgole o spazi.
+    //    Prima "a@x.it, b@y.it" passava e la conferma partiva verso tutti:
+    //    chiunque poteva usare il nostro Gmail per mandare posta a terzi
+    //  - hasOnly: esattamente i campi che manda la pagina, niente altro
+    //  - ogni testo ha un tipo e una lunghezza massima, come nella pagina
+    //  - creatoIl deve essere l'ora del server
+    // Se si aggiunge un campo al modulo, va aggiunto anche qui, altrimenti
+    // le candidature vengono rifiutate.
+    function testoMax(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function dataOVuota(v) {
+      return v is string && (v.size() == 0 || v.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'));
+    }
+    function candidaturaValida(d) {
+      return d.keys().hasOnly(['nome', 'dataNascita', 'eta', 'comune', 'telefono',
+                               'email', 'codiceFiscale', 'genitoreNome',
+                               'genitoreTelefono', 'obiettivo', 'brevettoTipo',
+                               'brevettoScadenza', 'mesi', 'zone', 'automunito',
+                               'esperienzaPrec', 'note', 'canale', 'privacy',
+                               'stato', 'origine', 'creatoIl'])
+          && d.keys().hasAll(['nome', 'email', 'telefono', 'obiettivo', 'mesi',
+                              'privacy', 'stato', 'creatoIl'])
+          && d.privacy == true
+          && d.stato == 'nuova'
+          && d.creatoIl == request.time
+          && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 80
+          && d.email is string && d.email.size() <= 100
+          && d.email.matches("[a-z0-9._%+'-]+@[a-z0-9-]+([.][a-z0-9-]+)*[.][a-z]{2,}")
+          && d.telefono is string && d.telefono.size() >= 8 && d.telefono.size() <= 25
+          && d.obiettivo in ['Corso di formazione', 'Lavoro (sono già brevettato/a)', 'Corso + lavoro']
+          && d.mesi is list && d.mesi.size() >= 1 && d.mesi.size() <= 6
+          && d.get('zone', []) is list && d.get('zone', []).size() <= 3
+          && dataOVuota(d.get('dataNascita', ''))
+          && dataOVuota(d.get('brevettoScadenza', ''))
+          && (d.get('eta', 0) is int && d.get('eta', 0) >= 0 && d.get('eta', 0) <= 100)
+          && testoMax(d.get('comune', ''), 60)
+          && testoMax(d.get('codiceFiscale', ''), 16)
+          && testoMax(d.get('genitoreNome', ''), 80)
+          && testoMax(d.get('genitoreTelefono', ''), 25)
+          && testoMax(d.get('brevettoTipo', ''), 60)
+          && testoMax(d.get('note', ''), 1200)
+          && testoMax(d.get('canale', ''), 60)
+          && testoMax(d.get('origine', ''), 40)
+          && d.get('automunito', false) is bool
+          && d.get('esperienzaPrec', false) is bool;
+    }
     match /candidature/{doc} {
-      allow create: if request.resource.data.privacy == true
-                    && request.resource.data.stato == 'nuova'
-                    && request.resource.data.nome is string
-                    && request.resource.data.nome.size() > 1
-                    && request.resource.data.nome.size() < 100
-                    && request.resource.data.email is string
-                    && request.resource.data.email.size() < 120
-                    && request.resource.data.telefono is string
-                    && request.resource.data.telefono.size() < 30
-                    && request.resource.data.get('note', '').size() < 1500;
+      allow create: if candidaturaValida(request.resource.data);
       allow read, update, delete: if false;
     }
     // Segnalazioni anonime del personale, dalla pagina

@@ -45,26 +45,18 @@ Per pubblicarle, dalla radice del repository:
 firebase deploy --only firestore:rules
 ```
 
-Il blocco che riguarda le candidature e' questo:
+Il blocco che riguarda le candidature e' `candidaturaValida` in
+`firestore.rules`. Non lo ricopio qui per non avere due versioni diverse.
+In breve:
 
-```
-match /candidature/{id} {
-  // chiunque può inviare una candidatura dal sito…
-  allow create: if request.resource.data.privacy == true
-                && request.resource.data.stato == 'nuova'
-                && request.resource.data.nome is string
-                && request.resource.data.nome.size() > 1
-                && request.resource.data.nome.size() < 100
-                && request.resource.data.email is string
-                && request.resource.data.email.size() < 120
-                && request.resource.data.telefono is string
-                && request.resource.data.telefono.size() < 30
-                && request.resource.data.get('note', '').size() < 1500;
-
-  // …ma nessuno può leggerle o modificarle dal web
-  allow read, update, delete: if false;
-}
-```
+- accetta **esattamente** i campi che manda il modulo (`hasOnly`): se si
+  aggiunge un campo al modulo va aggiunto anche li', altrimenti le
+  candidature vengono rifiutate;
+- l'email deve essere **un solo indirizzo**, senza spazi, virgole o lettere
+  accentate. Lo stesso controllo sta nel modulo e nella function: se si
+  cambia in un posto va cambiato negli altri due;
+- ogni testo ha un tipo e una lunghezza massima;
+- nessuno puo' leggere, modificare o cancellare le candidature dal web.
 
 Le candidature restano leggibili dalla **console Firebase** e dalla function
 (l'Admin SDK ignora le regole).
@@ -130,7 +122,7 @@ Se salti questo passaggio non succede nulla di male: la function registra
 ## 4. Deploy
 
 ```bash
-firebase deploy --only functions:notificaCandidatura
+firebase deploy --only functions:diario:notificaCandidatura
 ```
 
 La function gira in **europe-west1**, come le altre.
@@ -164,6 +156,22 @@ Tutto si cambia nelle prime righe di `candidature.js`:
 | Account Gmail che invia | `INDIRIZZO_MITTENTE` |
 | Disattivare la mail di conferma al candidato | `INVIA_CONFERMA = false` |
 | Disattivare Telegram | `INVIA_TELEGRAM = false` |
+| Massimo di conferme in un'ora | `CONFERME_MAX_ORA` |
+| Ore minime tra due conferme allo stesso indirizzo | `ORE_TRA_CONFERME` |
+
+### Perche' a volte la conferma non parte
+
+La conferma e' l'unica mail che parte verso un indirizzo scritto da chi
+compila il modulo, quindi ha tre freni contro chi volesse usare il nostro
+Gmail per mandare posta ad altri:
+
+1. l'indirizzo deve essere valido e uno solo;
+2. lo stesso indirizzo riceve al massimo una conferma ogni 24 ore;
+3. se arrivano piu' di 20 candidature in un'ora, le conferme si fermano.
+
+La candidatura si salva comunque, e la mail interna e Telegram partono
+sempre. Nel documento il campo `confermaSaltata` dice il motivo (vuoto se
+la conferma e' partita).
 
 Dopo ogni modifica, ri-deploya con il comando del punto 4.
 

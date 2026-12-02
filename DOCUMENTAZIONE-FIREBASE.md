@@ -213,6 +213,14 @@ Si impostano con `firebase functions:secrets:set NOME`.
   calcolavano in ora UTC, quindi tutti i turni risultavano "MANCANTE" e il
   nome del file aveva la data del giorno prima; ora si usa l'ora italiana e
   la giornata intera copre entrambi i turni, come nella scheda Mancanti.
+- **Il modulo candidature non si usa piu' per mandare spam** (dal 2
+  dicembre 2026). Scrivendo direttamente su Firestore si poteva mettere
+  "a@x.it, b@y.it" come email e far partire la conferma dal Gmail aziendale
+  verso chiunque. Ora la regola accetta un solo indirizzo valido e solo i
+  campi del modulo; la function ricontrolla l'indirizzo, manda al massimo
+  una conferma al giorno per indirizzo e si ferma oltre 20 candidature in
+  un'ora. Sistemati anche l'avviso Telegram (si perdeva con un `_`
+  nell'email) e il link WhatsApp dei cellulari che iniziano per 39x.
 
 ## Dove sta il codice
 

@@ -28,6 +28,10 @@ const INDIRIZZO_DESTINATARIO = 'omniaturismoroseto@gmail.com'; // dove arrivano 
 const INVIA_CONFERMA         = true;   // mail di conferma al candidato
 const INVIA_TELEGRAM         = true;   // avviso Telegram (si salta se manca il token)
 const REGIONE                = 'europe-west1';
+// Freni alla mail di conferma, l'unica che parte verso un indirizzo
+// scritto da chi compila il modulo (vedi sotto, "PROTEZIONE DALLO SPAM")
+const CONFERME_MAX_ORA       = 20;     // oltre, in un'ora, niente conferme
+const ORE_TRA_CONFERME       = 24;     // una sola conferma per indirizzo
 
 // Password per le app di Google: firebase functions:secrets:set GMAIL_APP_PASSWORD
 const GMAIL_APP_PASSWORD  = defineSecret('GMAIL_APP_PASSWORD');
@@ -35,6 +39,10 @@ const GMAIL_APP_PASSWORD  = defineSecret('GMAIL_APP_PASSWORD');
 const TELEGRAM_BOT_TOKEN  = defineSecret('TELEGRAM_BOT_TOKEN');
 
 // ── UTILITÀ ───────────────────────────────────────────────
+// Un solo indirizzo, niente spazi, virgole, a capo o nomi: stessa regola
+// di firestore.rules e del modulo. Se cambia qui, va cambiata anche la'.
+const EMAIL_VALIDA = /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+
 const esc = (v) => String(v == null ? '' : v)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -49,11 +57,15 @@ const dataIta  = (iso) => {
 
 /** Numero in formato internazionale per i link wa.me (default Italia). */
 function waNumero(tel) {
-  let n = String(tel || '').replace(/\D/g, '');
-  if (n.startsWith('00')) n = n.slice(2);
-  if (n.startsWith('39')) return n;          // già con prefisso internazionale
-  n = n.replace(/^0+/, '');                   // toglie lo zero iniziale
-  return '39' + n;
+  const grezzo = String(tel || '').trim();
+  let n = grezzo.replace(/\D/g, '');
+  if (grezzo.startsWith('+')) return n;        // +39 328..., +41 ...: gia' completo
+  if (n.startsWith('00')) return n.slice(2);   // 0039 328...
+  // Cellulare italiano scritto senza prefisso: 10 cifre che iniziano per 3.
+  // Va controllato prima del "39": 393 1234567 e' un cellulare, non +39.
+  if (n.length === 10 && n.startsWith('3')) return '39' + n;
+  if (n.startsWith('39') && n.length >= 11) return n;   // 39 328...
+  return '39' + n;                             // fisso: lo zero resta (+39 085...)
 }
 
 /** Riga della tabella HTML: salta i campi vuoti. */
@@ -201,27 +213,66 @@ async function avvisaTelegram(d, token) {
   }
   if (!chatIds.length) { logger.info('Telegram saltato: nessun destinatario.'); return; }
 
+  // HTML e non Markdown: in Markdown un "_" nell'email (mario_rossi@...)
+  // rendeva il messaggio non valido e Telegram lo rifiutava.
   const testo =
-    `🏊 *Nuova candidatura assistente bagnanti*\n\n` +
-    `*${d.nome}*${d.eta != null ? ` — ${d.eta} anni` : ''}\n` +
-    `${d.obiettivo}\n\n` +
-    `📞 ${d.telefono}\n` +
-    `✉️ ${d.email}\n` +
-    `📍 ${d.comune}\n` +
-    `🗓 ${elenco(d.mesi)}`;
+    `🏊 <b>Nuova candidatura assistente bagnanti</b>\n\n` +
+    `<b>${esc(d.nome)}</b>${d.eta != null ? ` — ${esc(d.eta)} anni` : ''}\n` +
+    `${esc(d.obiettivo)}\n\n` +
+    `📞 ${esc(d.telefono)}\n` +
+    `✉️ ${esc(d.email)}\n` +
+    `📍 ${esc(d.comune)}\n` +
+    `🗓 ${esc(elenco(d.mesi))}`;
 
   await Promise.all(chatIds.map(async (id) => {
     try {
       const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: id, text: testo, parse_mode: 'Markdown' })
+        body: JSON.stringify({ chat_id: id, text: testo, parse_mode: 'HTML' })
       });
       if (!r.ok) logger.warn(`Telegram ${id}: HTTP ${r.status}`);
     } catch (e) {
       logger.warn(`Telegram ${id}: ${e.message}`);
     }
   }));
+}
+
+// ── PROTEZIONE DALLO SPAM ─────────────────────────────────
+// La conferma parte dal nostro Gmail verso l'indirizzo scritto nel modulo,
+// che chiunque puo' compilare con l'indirizzo di un altro. Senza freni il
+// modulo diventa un modo per mandare posta a nome Omnia a chiunque, e
+// Google puo' sospendere l'account. Restituisce il motivo per cui la
+// conferma NON va mandata, oppure null se si puo' mandare.
+async function motivoPerNonConfermare(d, idCorrente) {
+  const email = String(d.email || '');
+  if (!EMAIL_VALIDA.test(email)) return 'indirizzo non valido';
+
+  const col = admin.firestore().collection('candidature');
+  try {
+    // stesso indirizzo gia' confermato di recente
+    const limite = Date.now() - ORE_TRA_CONFERME * 3600 * 1000;
+    const stesse = await col.where('email', '==', email).limit(20).get();
+    const giaConfermato = stesse.docs.some(x => {
+      if (x.id === idCorrente) return false;
+      const v = x.data();
+      return v.confermaInviata === true && v.notificaTimestamp
+        && v.notificaTimestamp.toMillis() >= limite;
+    });
+    if (giaConfermato) return `conferma gia' inviata a questo indirizzo nelle ultime ${ORE_TRA_CONFERME} ore`;
+
+    // troppe candidature nell'ultima ora: probabile invio automatico
+    const unOraFa = admin.firestore.Timestamp.fromMillis(Date.now() - 3600 * 1000);
+    // basta sapere se sono piu' del limite: si leggono al massimo limite+1
+    // documenti (niente count(), che le versioni vecchie di firebase-admin non hanno)
+    const recenti = await col.where('creatoIl', '>=', unOraFa).limit(CONFERME_MAX_ORA + 1).get();
+    if (recenti.docs.length > CONFERME_MAX_ORA) return `piu' di ${CONFERME_MAX_ORA} candidature nell'ultima ora`;
+  } catch (e) {
+    // nel dubbio non si manda: la candidatura e' salva e la mail interna parte
+    logger.warn('Controllo anti-spam non riuscito:', e.message);
+    return 'controllo anti-spam non riuscito';
+  }
+  return null;
 }
 
 // ── FUNZIONE PRINCIPALE ───────────────────────────────────
@@ -247,7 +298,7 @@ exports.notificaCandidatura = onDocumentCreated(
       auth: { user: INDIRIZZO_MITTENTE, pass: GMAIL_APP_PASSWORD.value() }
     });
 
-    const esiti = { interna: false, conferma: false };
+    const esiti = { interna: false, conferma: false, confermaSaltata: null };
 
     // 1. mail alla segreteria
     try {
@@ -255,7 +306,9 @@ exports.notificaCandidatura = onDocumentCreated(
       await trasporto.sendMail({
         from:    `"Candidature sito Omnia" <${INDIRIZZO_MITTENTE}>`,
         to:      INDIRIZZO_DESTINATARIO,
-        replyTo: `"${d.nome}" <${d.email}>`,
+        // forma a oggetto: nodemailer gestisce virgolette e caratteri
+        // strani nel nome, e un indirizzo non valido non finisce nell'intestazione
+        ...(EMAIL_VALIDA.test(String(d.email)) ? { replyTo: { name: String(d.nome).slice(0, 80), address: d.email } } : {}),
         subject: m.subject,
         html:    m.html,
         text:    m.text
@@ -267,6 +320,10 @@ exports.notificaCandidatura = onDocumentCreated(
 
     // 2. conferma al candidato
     if (INVIA_CONFERMA) {
+      esiti.confermaSaltata = await motivoPerNonConfermare(d, event.params.id);
+      if (esiti.confermaSaltata) logger.warn('Conferma non inviata: ' + esiti.confermaSaltata, { id: event.params.id });
+    }
+    if (INVIA_CONFERMA && !esiti.confermaSaltata) {
       try {
         const m = mailConferma(d);
         await trasporto.sendMail({
@@ -294,6 +351,7 @@ exports.notificaCandidatura = onDocumentCreated(
       await snap.ref.update({
         notificaInviata:   esiti.interna,
         confermaInviata:   esiti.conferma,
+        confermaSaltata:   esiti.confermaSaltata,
         notificaTimestamp: admin.firestore.FieldValue.serverTimestamp()
       });
     } catch (e) {

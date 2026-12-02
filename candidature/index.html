@@ -548,6 +548,8 @@ function pulisciErrori() {
   form.querySelectorAll('.invalid').forEach(e => e.classList.remove('invalid'));
 }
 
+const EMAIL_VALIDA = /^[a-z0-9._%+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+
 function valida() {
   const obbligatori = [
     ['nome',     'Scrivi il tuo nome e cognome.'],
@@ -560,8 +562,13 @@ function valida() {
     const el = $(id);
     if (!el.value.trim()) { errore(testo, el); return false; }
   }
-  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($('email').value.trim())) {
-    errore('Controlla l’indirizzo email: sembra incompleto.', $('email')); return false;
+  if ($('nome').value.trim().length < 2) {
+    errore('Scrivi il tuo nome e cognome.', $('nome')); return false;
+  }
+  // Stesso controllo della regola Firestore: un solo indirizzo, senza
+  // spazi, virgole o lettere accentate. Se cambia qui, va cambiato anche la'.
+  if (!EMAIL_VALIDA.test($('email').value.trim().toLowerCase())) {
+    errore('Controlla l’indirizzo email: ne serve uno solo, scritto per intero (es. nome@email.it), senza spazi né lettere accentate.', $('email')); return false;
   }
   const cifre = $('telefono').value.replace(/\D/g, '');
   if (cifre.length < 8 || cifre.length > 15) {
