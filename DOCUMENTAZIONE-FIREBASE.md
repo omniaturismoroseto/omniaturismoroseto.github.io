@@ -203,6 +203,16 @@ Si impostano con `firebase functions:secrets:set NOME`.
   nostro Storage e scartano i campi con forma sbagliata (`normalizza()`).
   **Regola per il futuro:** ogni dato letto da Firestore che finisce in
   `innerHTML` va passato da `esc()`.
+- **Il pannello vede tutti i diari** (dal 2 dicembre 2026). Prima leggeva
+  1000 documenti senza ordine: a stagione inoltrata mostrava un campione
+  casuale e perdeva quelli di oggi. Ora all'apertura carica gli ultimi 365
+  giorni in ordine di data (circa 5.500 letture per una stagione intera);
+  ogni 2 minuti legge **solo i diari nuovi** (campo `ts`); i diari piu'
+  vecchi si caricano col tasto in fondo alla tabella.
+- **Report Excel e PDF corretti** (dal 2 dicembre 2026). I giorni si
+  calcolavano in ora UTC, quindi tutti i turni risultavano "MANCANTE" e il
+  nome del file aveva la data del giorno prima; ora si usa l'ora italiana e
+  la giornata intera copre entrambi i turni, come nella scheda Mancanti.
 
 ## Dove sta il codice
 

@@ -259,7 +259,7 @@ tr.on .arr{transform:rotate(90deg);color:var(--orange)}
   <span class="hbadge">Admin</span>
   <h1>Diario Giornaliero — Pannello</h1>
   <span id="hcount"></span>
-  <button onclick="load()" style="margin-left:.75rem;padding:4px 12px;background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:20px;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Aggiorna dati">
+  <button onclick="aggiorna()" style="margin-left:.75rem;padding:4px 12px;background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:20px;font-family:'Barlow',sans-serif;font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" title="Aggiorna dati">
     🔄 Aggiorna
   </button>
   <span id="gateUser" class="gate-who"></span>
@@ -334,7 +334,7 @@ tr.on .arr{transform:rotate(90deg);color:var(--orange)}
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <button class="btnmore" id="btnmore" style="display:none" onclick="loadMore()">Carica altri →</button>
+    <button class="btnmore" id="btnmore" style="display:none" onclick="loadMore()">Carica diari più vecchi →</button>
   </div>
 
   <!-- TAB: STATISTICHE -->
@@ -771,7 +771,7 @@ let rPeriod = 'oggi';
 //  INIT
 // ═══════════════════════════════════════
 // Auto-refresh ogni 2 minuti
-setInterval(() => { if(appAvviata && document.visibilityState === 'visible') load(); }, 120000);
+setInterval(() => { if(appAvviata && document.visibilityState === 'visible') aggiorna(); }, 120000);
 
 (function init() {
   // il filtro elenca tutte le sigle mai usate, col nome dell'ultimo periodo
@@ -791,27 +791,114 @@ setInterval(() => { if(appAvviata && document.visibilityState === 'visible') loa
 // ═══════════════════════════════════════
 //  FIRESTORE LOAD
 // ═══════════════════════════════════════
-async function load() {
-  const wasEmpty = ALL.length === 0;
-  if (wasEmpty) {
-    document.getElementById('tbody').innerHTML =
-      '<tr><td colspan="10"><div class="smsg"><div class="ic">⏳</div>Caricamento dati...</div></td></tr>';
-  }
-  try {
-    const snap = await db.collection('diariogiornaliero').limit(1000).get();
-    ALL = snap.docs.map(d => normalizza({ id: d.id, ...d.data() }));
-    ALL.sort((a, b) => toDate(b.dataOra) - toDate(a.dataOra));
-    applyFilters();
-    buildTurni();
-    buildMalert();
-  } catch (err) {
-    console.error(err);
-    document.getElementById('tbody').innerHTML =
-      `<tr><td colspan="10"><div class="smsg"><div class="ic">❌</div>Errore: ${esc(err.message)}</div></td></tr>`;
-  }
+// Come si caricano i diari
+//  - all'apertura: tutti quelli degli ultimi GIORNI_INIZIALI giorni, in
+//    ordine di data, a pagine da PAGINA (una stagione intera ci sta)
+//  - ogni 2 minuti e col tasto Aggiorna: solo quelli arrivati dopo
+//    l'ultimo gia' in memoria (campo ts, la data del server). I diari non
+//    si modificano mai, quindi non serve rileggere quelli vecchi
+//  - col tasto "Carica diari piu' vecchi": la pagina precedente
+// Prima si leggevano 1000 documenti senza ordine: superata quella soglia
+// il pannello mostrava un campione casuale e perdeva i diari di oggi.
+const PAGINA = 1000;
+const GIORNI_INIZIALI = 365;
+const MAPPA = new Map();      // id → diario, cosi' nessun doppione
+let cursoreVecchi = null;     // ultimo documento della pagina piu' vecchia
+let altriVecchi = true;
+let ultimoTs = null;          // ts piu' recente visto
+let primoCaricamento = true;
+
+function aggiungi(docs) {
+  let nuovi = 0;
+  docs.forEach(d => {
+    if (!MAPPA.has(d.id)) nuovi++;
+    const x = normalizza({ id: d.id, ...d.data() });
+    MAPPA.set(d.id, x);
+    if (x.ts && typeof x.ts.toMillis === 'function' && (!ultimoTs || x.ts.toMillis() > ultimoTs.toMillis())) ultimoTs = x.ts;
+  });
+  return nuovi;
 }
 
-function loadMore() {}
+function ridisegna() {
+  ALL = [...MAPPA.values()];
+  ALL.sort((a, b) => toDate(b.dataOra) - toDate(a.dataOra));
+  applyFilters();
+  buildTurni();
+  buildMalert();
+  aggiornaBtnVecchi();
+}
+
+function aggiornaBtnVecchi() {
+  const b = document.getElementById('btnmore');
+  if (!b) return;
+  b.style.display = altriVecchi ? 'block' : 'none';
+  const piuVecchio = ALL.length ? toDate(ALL[ALL.length - 1].dataOra) : null;
+  b.textContent = piuVecchio && !isNaN(piuVecchio)
+    ? `Caricati i diari dal ${piuVecchio.toLocaleDateString('it-IT')} — carica quelli più vecchi →`
+    : 'Carica diari più vecchi →';
+}
+
+function erroreCaricamento(err) {
+  console.error(err);
+  document.getElementById('tbody').innerHTML =
+    `<tr><td colspan="10"><div class="smsg"><div class="ic">❌</div>Errore: ${esc(err.message)}</div></td></tr>`;
+}
+
+async function load() {
+  document.getElementById('tbody').innerHTML =
+    '<tr><td colspan="10"><div class="smsg"><div class="ic">⏳</div>Caricamento dati...</div></td></tr>';
+  try {
+    const dal = new Date(); dal.setHours(0,0,0,0); dal.setDate(dal.getDate() - GIORNI_INIZIALI);
+    const base = db.collection('diariogiornaliero')
+      .where('dataOra', '>=', firebase.firestore.Timestamp.fromDate(dal))
+      .orderBy('dataOra', 'desc');
+    let cursore = null;
+    for (;;) {
+      let q = base.limit(PAGINA);
+      if (cursore) q = q.startAfter(cursore);
+      const snap = await q.get();
+      aggiungi(snap.docs);
+      if (snap.docs.length) { cursore = snap.docs[snap.docs.length - 1]; cursoreVecchi = cursore; }
+      document.getElementById('hcount').textContent = `${MAPPA.size} diari…`;
+      if (snap.docs.length < PAGINA) break;
+    }
+    // se il periodo iniziale e' vuoto il cursore parte dall'inizio
+    altriVecchi = true;
+    primoCaricamento = false;
+    ridisegna();
+  } catch (err) { erroreCaricamento(err); }
+}
+
+async function aggiorna() {
+  if (primoCaricamento) return load();
+  try {
+    // >= e non >: due diari possono avere lo stesso ts; i doppioni li
+    // scarta la mappa. Senza ts in memoria si guarda l'ultima ora.
+    const da = ultimoTs || firebase.firestore.Timestamp.fromDate(new Date(Date.now() - 3600000));
+    const snap = await db.collection('diariogiornaliero')
+      .where('ts', '>=', da).orderBy('ts').get();
+    if (aggiungi(snap.docs) > 0) ridisegna();
+    else { buildTurni(); buildMalert(); }   // cambia l'ora, cambiano i turni
+  } catch (err) { console.error('Aggiornamento non riuscito:', err); }
+}
+
+async function loadMore() {
+  const b = document.getElementById('btnmore');
+  b.disabled = true; b.textContent = '⏳ Caricamento...';
+  try {
+    let q = db.collection('diariogiornaliero').orderBy('dataOra', 'desc').limit(PAGINA);
+    if (cursoreVecchi) q = q.startAfter(cursoreVecchi);
+    const snap = await q.get();
+    aggiungi(snap.docs);
+    if (snap.docs.length) cursoreVecchi = snap.docs[snap.docs.length - 1];
+    altriVecchi = snap.docs.length === PAGINA;
+    ridisegna();
+  } catch (err) {
+    console.error(err);
+    b.textContent = '❌ Errore: ' + err.message;
+  }
+  b.disabled = false;
+}
 
 // ═══════════════════════════════════════
 //  FILTRI
@@ -825,7 +912,7 @@ function applyFilters() {
 
   VIEW = ALL.filter(d => {
     const dt = toDate(d.dataOra);
-    if (da && dt < new Date(da)) return false;
+    if (da && dt < giornoLocale(da)) return false;
     if (a  && dt > new Date(a + 'T23:59:59')) return false;
     if (post && d.postazione !== post) return false;
     if (band && d.meteo?.bandiera !== band) return false;
@@ -1269,21 +1356,13 @@ function renderMancanti() {
   const a  = document.getElementById('m-a').value;
   if (!da||!a) return;
 
-  const daD=new Date(da), aD=new Date(a+'T23:59:59');
+  const daD=giornoLocale(da), aD=new Date(a+'T23:59:59');
   const dates=[];
   const cur=new Date(daD);
   while(cur<=aD){dates.push(new Date(cur));cur.setDate(cur.getDate()+1);}
 
   const docs = ALL.filter(d=>{const dt=toDate(d.dataOra);return dt>=daD&&dt<=aD;});
-  const comp={};
-  docs.forEach(d=>{
-    const dk=toDate(d.dataOra).toISOString().slice(0,10);
-    const p=d.postazione; if(!p) return;
-    if(d.giornataintera){ comp[`${dk}|${p}|m`]=true; comp[`${dk}|${p}|p`]=true; return; }
-    const h=toDate(d.dataOra).getHours();
-    if(h>=9&&h<14)  comp[`${dk}|${p}|m`]=true;
-    if(h>=14&&h<19) comp[`${dk}|${p}|p`]=true;
-  });
+  const comp=turniCompilati(docs);
 
   const colSet=new Set();
   dates.forEach(d=>stationsForDate(d).forEach(p=>colSet.add(p)));
@@ -1291,7 +1370,7 @@ function renderMancanti() {
 
   let tot=0, miss=0, daysOk=0;
   dates.forEach(d=>{
-    const dk=d.toISOString().slice(0,10);
+    const dk=ymd(d);
     let ok=true;
     stationsForDate(d).forEach(p=>{
       tot+=2;
@@ -1301,7 +1380,8 @@ function renderMancanti() {
     if(ok) daysOk++;
   });
   if(!tot) tot=1;
-  const pct=Math.round((1-miss/tot)*100);
+  // per difetto: con anche un solo turno mancante non deve comparire 100%
+  const pct=Math.floor((1-miss/tot)*100);
 
   document.getElementById('m-stats').innerHTML=`
     <div class="scard"><div class="sval" style="color:${pct<80?'var(--red)':'var(--green)'}">${pct}%</div><div class="slbl">Compilazione</div></div>
@@ -1313,7 +1393,7 @@ function renderMancanti() {
   let thead=`<thead><tr><th>Data</th>${cols.map(p=>`<th>${p}</th>`).join('')}</tr></thead>`;
   let tbody='<tbody>';
   dates.forEach(d=>{
-    const dk=d.toISOString().slice(0,10);
+    const dk=ymd(d);
     const lbl=d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'});
     let row=`<tr><td>${lbl}</td>`;
     const attive=stationsForDate(d);
@@ -1356,7 +1436,7 @@ function getReportDocs() {
     const dv=document.getElementById('r-da').value;
     const av=document.getElementById('r-a').value;
     if(!dv||!av) return {docs:[],da:today,a:today};
-    da=new Date(dv); a=new Date(av+'T23:59:59');
+    da=giornoLocale(dv); a=new Date(av+'T23:59:59');
   }
   return {docs:ALL.filter(d=>{const dt=toDate(d.dataOra);return dt>=da&&dt<=a;}),da,a};
 }
@@ -1415,16 +1495,10 @@ function downloadXLS() {
   const dates=[];
   const cur=new Date(da); cur.setHours(0,0,0,0);
   while(cur<=a){dates.push(new Date(cur));cur.setDate(cur.getDate()+1);}
-  const comp={};
-  docs.forEach(d=>{
-    const dk=toDate(d.dataOra).toISOString().slice(0,10);
-    const h=toDate(d.dataOra).getHours(),p=d.postazione; if(!p) return;
-    if(h>=9&&h<14)  comp[`${dk}|${p}|m`]=true;
-    if(h>=14&&h<19) comp[`${dk}|${p}|p`]=true;
-  });
+  const comp=turniCompilati(docs);
   const tRows=[['Data','Postazione','Lidi coperti','Mattina (09-14)','Pomeriggio (14-19)']];
   dates.forEach(d=>{
-    const dk=d.toISOString().slice(0,10);
+    const dk=ymd(d);
     const ds=d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
     stationsForDate(d).forEach(p=>{
       const m2=comp[`${dk}|${p}|m`],pp=comp[`${dk}|${p}|p`];
@@ -1523,27 +1597,22 @@ function downloadPDF() {
   const dates2=[];
   const cur2=new Date(da); cur2.setHours(0,0,0,0);
   while(cur2<=a){dates2.push(new Date(cur2));cur2.setDate(cur2.getDate()+1);}
-  const comp2={};
-  docs.forEach(d=>{
-    const dk=toDate(d.dataOra).toISOString().slice(0,10),h=toDate(d.dataOra).getHours(),p=d.postazione;if(!p)return;
-    if(h>=9&&h<14) comp2[`${dk}|${p}|m`]=true;
-    if(h>=14&&h<19)comp2[`${dk}|${p}|p`]=true;
-  });
+  const comp2=turniCompilati(docs);
   const tBody=[];
   dates2.forEach(d=>{
-    const dk=d.toISOString().slice(0,10),ds=d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const dk=ymd(d),ds=d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'});
     const attive=stationsForDate(d);
     const nomeP=q=>`${q} (${lidiDi(q,d).join(', ')})`;
     const mm=attive.filter(p=>!comp2[`${dk}|${p}|m`]),pp=attive.filter(p=>!comp2[`${dk}|${p}|p`]);
     if(mm.length||pp.length){
-      const mmStr=mm.length?mm.map(nomeP).join('\n'):'✓ Tutte';
-      const ppStr=pp.length?pp.map(nomeP).join('\n'):'✓ Tutte';
+      const mmStr=mm.length?mm.map(nomeP).join('\n'):'Tutte compilate';
+      const ppStr=pp.length?pp.map(nomeP).join('\n'):'Tutte compilate';
       tBody.push([ds,mmStr,ppStr]);
     }
   });
   if(!tBody.length){
     pdf.setTextColor(...GREEN);pdf.setFont('helvetica','bold');pdf.setFontSize(9);
-    pdf.text('✓ Tutti i turni sono stati compilati.',17,y);y+=8;pdf.setTextColor(0,0,0);
+    pdf.text('Tutti i turni sono stati compilati.',17,y);y+=8;pdf.setTextColor(0,0,0);
   } else {
     pdf.autoTable({head:[['Data','Mattina mancanti — postazione (lidi)','Pomeriggio mancanti — postazione (lidi)']],body:tBody,startY:y,
       margin:{left:14,right:14},headStyles:{fillColor:NAVY,textColor:WHITE,fontSize:8,fontStyle:'bold'},
@@ -1560,7 +1629,7 @@ function downloadPDF() {
   });
   if(!mBody.length){
     pdf.setTextColor(...GREEN);pdf.setFont('helvetica','bold');pdf.setFontSize(9);
-    pdf.text('✓ Nessuna mancanza segnalata.',17,y);y+=8;pdf.setTextColor(0,0,0);
+    pdf.text('Nessuna mancanza segnalata.',17,y);y+=8;pdf.setTextColor(0,0,0);
   } else {
     pdf.autoTable({head:[['Data','Postazione','Bagnino','Voce mancante','Tipo']],body:mBody,startY:y,
       margin:{left:14,right:14},headStyles:{fillColor:RED,textColor:WHITE,fontSize:8,fontStyle:'bold'},
@@ -1667,7 +1736,27 @@ function normalizza(doc){
   doc.foto       = Array.isArray(doc.foto) ? doc.foto.filter(urlFotoValido) : [];
   return doc;
 }
-function fmt(d){ return d.toISOString().slice(0,10); }
+// Giorno AAAA-MM-GG in ora italiana. toISOString() usava l'ora UTC: la
+// mezzanotte italiana diventava il giorno prima e nei report Excel e PDF
+// tutti i turni risultavano non compilati.
+function fmt(d){ return ymd(d); }
+// "AAAA-MM-GG" di un campo data -> mezzanotte locale (new Date("AAAA-MM-GG") e' UTC)
+function giornoLocale(s){ return new Date(s + 'T00:00:00'); }
+// Turni coperti, chiave "giorno|postazione|m" o "|p". La giornata intera
+// copre mattina e pomeriggio: i report prima la ignoravano.
+function turniCompilati(docs){
+  const comp = {};
+  docs.forEach(d => {
+    const p = d.postazione; if (!p) return;
+    const dt = toDate(d.dataOra); if (isNaN(dt)) return;
+    const dk = ymd(dt);
+    if (d.giornataintera) { comp[`${dk}|${p}|m`] = true; comp[`${dk}|${p}|p`] = true; return; }
+    const h = dt.getHours();
+    if (h >= 9  && h < 14) comp[`${dk}|${p}|m`] = true;
+    if (h >= 14 && h < 19) comp[`${dk}|${p}|p`] = true;
+  });
+  return comp;
+}
 function ymd(d){
   const dt = d instanceof Date ? d : new Date(d);
   const z = n => String(n).padStart(2,'0');
