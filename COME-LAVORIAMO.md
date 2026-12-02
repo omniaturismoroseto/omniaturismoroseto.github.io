@@ -50,12 +50,12 @@ una delle due modifiche va persa.
 ## I comandi
 
 Tutti dalla cartella del progetto:
-`C:\Users\roset\Progetti\SitoWebALS`
+`C:\Users\roset\OneDrive\Desktop\SitoWebALS`
 
 ### Prima di cominciare — scarica
 
 ```powershell
-cd "C:\Users\roset\Progetti\SitoWebALS"; git pull origin main
+cd "C:\Users\roset\OneDrive\Desktop\SitoWebALS"; git pull origin main
 ```
 
 ### Dove sono arrivato?
@@ -92,7 +92,7 @@ firebase deploy --only storage
 Dalla cartella delle functions:
 
 ```powershell
-cd "C:\Users\roset\Progetti\SitoWebALS\Funzioni del diario\omnia-diario-functions"; firebase deploy --only functions:diario:notificaCandidatura
+cd "C:\Users\roset\OneDrive\Desktop\SitoWebALS\Funzioni del diario\omnia-diario-functions"; firebase deploy --only functions:diario:notificaCandidatura
 ```
 
 ---
@@ -121,11 +121,13 @@ Se la modifica riguardava le regole, dopo il `revert` serve anche il `deploy`.
 
 ### `index.lock: File exists`
 
-Un git precedente è rimasto appeso. Controlla che non ce ne sia uno in corso,
-poi:
+Un git precedente è rimasto appeso, oppure OneDrive sta sincronizzando la
+cartella `.git` proprio mentre git ci lavora. Metti in pausa OneDrive (icona
+della nuvola → Sospendi sincronizzazione), controlla che non ci sia un git in
+corso, poi:
 
 ```powershell
-Remove-Item "C:\Users\roset\Progetti\SitoWebALS\.git\index.lock" -Force
+Remove-Item "C:\Users\roset\OneDrive\Desktop\SitoWebALS\.git\index.lock" -Force
 ```
 
 ### `git checkout` chiede di cancellare una cartella e fallisce

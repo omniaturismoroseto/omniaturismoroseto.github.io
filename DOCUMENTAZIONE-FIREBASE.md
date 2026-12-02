@@ -208,12 +208,15 @@ Si impostano con `firebase functions:secrets:set NOME`.
 
 | Cosa | Dove | Repository GitHub |
 |---|---|---|
-| Sito, regole, documentazione | `C:\Users\roset\Progetti\SitoWebALS` | `omniaturismoroseto.github.io` |
+| Sito, regole, documentazione | `C:\Users\roset\OneDrive\Desktop\SitoWebALS` | `omniaturismoroseto.github.io` |
 | Cloud Functions del diario | la sottocartella `Funzioni del diario\omnia-diario-functions` | `omnia-diario-functions` |
 
-Dall'11 novembre 2026 il codice sta **fuori da OneDrive**: la sincronizzazione
+Dal 2 dicembre 2026 la cartella e' di nuovo **dentro OneDrive** (sul Desktop).
+Tra l'11 novembre e il 2 dicembre stava fuori, perche' la sincronizzazione
 teneva aperti i file di git e faceva fallire checkout e pull con
-`index.lock: File exists`. Il backup sono i due repository GitHub, non OneDrive.
+`index.lock: File exists`. Se l'errore torna, si mette in pausa OneDrive
+(icona della nuvola → Sospendi sincronizzazione) durante pull e checkout.
+Il backup vero restano i due repository GitHub, non OneDrive.
 
 ## Il canale anonimo del personale
 
