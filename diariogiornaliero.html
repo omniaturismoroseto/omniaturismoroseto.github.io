@@ -1072,7 +1072,7 @@ function addThumb(src, idx) {
   const div = document.createElement('div');
   div.className = 'photo-thumb';
   div.id = 'th_' + idx;
-  div.innerHTML = `<img src="${src}" alt="foto"><button class="photo-rm" onclick="removeThumb(${idx})">×</button>`;
+  div.innerHTML = `<img src="${esc(src)}" alt="foto"><button class="photo-rm" onclick="removeThumb(${idx})">×</button>`;
   grid.appendChild(div);
 }
 
@@ -1249,7 +1249,7 @@ async function loadStorico(nome) {
     }
 
     container.innerHTML =
-      `<div class="stor-title">📋 Storico di ${nomeTrim} — ultime ${entries.length} compilazioni</div>` +
+      `<div class="stor-title">📋 Storico di ${esc(nomeTrim)} — ultime ${entries.length} compilazioni</div>` +
       entries.map(renderStoricoCard).join('');
 
   } catch (err) {
@@ -1260,7 +1260,16 @@ async function loadStorico(nome) {
 
 function toDate(v) {
   if (!v) return new Date(0);
-  return v.toDate ? v.toDate() : new Date(v);
+  return typeof v.toDate === 'function' ? v.toDate() : new Date(v);
+}
+
+// Tutto cio' che arriva da Firestore va ripulito prima di finire in
+// innerHTML: la collection e' scrivibile da chiunque, quindi un diario
+// potrebbe contenere codice al posto del testo.
+function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function renderStoricoCard(d) {
@@ -1281,23 +1290,24 @@ function renderStoricoCard(d) {
   const tot  = chkVals.length + lidoTot;
 
   const meteo        = d.meteo || {};
-  const nInterventi  = (d.interventi || []).length;
-  const nFoto        = (d.foto || []).length;
-  const notePreview  = d.note ? (d.note.length > 90 ? d.note.slice(0, 90) + '…' : d.note) : '';
+  const nInterventi  = Array.isArray(d.interventi) ? d.interventi.length : 0;
+  const nFoto        = Array.isArray(d.foto) ? d.foto.length : 0;
+  const nota         = d.note ? String(d.note) : '';
+  const notePreview  = nota.length > 90 ? nota.slice(0, 90) + '…' : nota;
 
   return `<div class="stor-card">
     <div class="stor-row1">
       <span class="stor-data">${dataStr} · ${oraStr}${d.giornataintera ? ' · Giornata intera' : ''}</span>
-      <span class="stor-post">${d.postazione || '—'}</span>
+      <span class="stor-post">${esc(d.postazione || '—')}</span>
     </div>
     <div class="stor-row2">
       <span class="stor-chk ${tot > 0 && done === tot ? 'ok' : 'warn'}">✓ ${done}/${tot}</span>
-      ${meteo.stateMare ? `<span class="stor-tag">🌊 ${meteo.stateMare.replace(/_/g,' ')}</span>` : ''}
-      ${meteo.bandiera ? `<span class="stor-tag">🚩 ${meteo.bandiera}</span>` : ''}
+      ${meteo.stateMare ? `<span class="stor-tag">🌊 ${esc(String(meteo.stateMare).replace(/_/g,' '))}</span>` : ''}
+      ${meteo.bandiera ? `<span class="stor-tag">🚩 ${esc(meteo.bandiera)}</span>` : ''}
       ${nInterventi > 0 ? `<span class="stor-tag warn">🚑 ${nInterventi} interv.</span>` : ''}
       ${nFoto > 0 ? `<span class="stor-tag">📷 ${nFoto}</span>` : ''}
     </div>
-    ${notePreview ? `<div class="stor-note">"${notePreview}"</div>` : ''}
+    ${notePreview ? `<div class="stor-note">"${esc(notePreview)}"</div>` : ''}
   </div>`;
 }
 

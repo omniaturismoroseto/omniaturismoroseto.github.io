@@ -195,6 +195,14 @@ Si impostano con `firebase functions:secrets:set NOME`.
   solo gli account con ruolo `admin` o `coordinator`; prima dell'accesso la
   pagina non legge nulla da Firestore. Di conseguenza `config/telegram_diario`
   non e' piu' leggibile ne' scrivibile senza autenticazione.
+- **Diari malevoli non eseguono piu' codice** (dal 2 dicembre 2026). Poiche'
+  chiunque puo' scrivere in `diariogiornaliero`, un diario poteva contenere
+  codice che partiva nel pannello admin con la sessione di chi lo apriva.
+  Ora `admin-diario.html` e lo storico di `diariogiornaliero.html` passano
+  ogni testo da `esc()` prima di mostrarlo, accettano solo link a foto del
+  nostro Storage e scartano i campi con forma sbagliata (`normalizza()`).
+  **Regola per il futuro:** ogni dato letto da Firestore che finisce in
+  `innerHTML` va passato da `esc()`.
 
 ## Dove sta il codice
 

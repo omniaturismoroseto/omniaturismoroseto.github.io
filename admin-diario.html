@@ -499,7 +499,7 @@ async function loadCfg() {
 function renderExtraPhones() {
   const el = document.getElementById('extraPhones');
   el.innerHTML = extraPhones.map((p,i) =>
-    `<span class="phone-chip">${p}<button onclick="removeExtraPhone(${i})">×</button></span>`
+    `<span class="phone-chip">${esc(p)}<button onclick="removeExtraPhone(${i})">×</button></span>`
   ).join('');
 }
 
@@ -799,7 +799,7 @@ async function load() {
   }
   try {
     const snap = await db.collection('diariogiornaliero').limit(1000).get();
-    ALL = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    ALL = snap.docs.map(d => normalizza({ id: d.id, ...d.data() }));
     ALL.sort((a, b) => toDate(b.dataOra) - toDate(a.dataOra));
     applyFilters();
     buildTurni();
@@ -807,7 +807,7 @@ async function load() {
   } catch (err) {
     console.error(err);
     document.getElementById('tbody').innerHTML =
-      `<tr><td colspan="10"><div class="smsg"><div class="ic">❌</div>Errore: ${err.message}</div></td></tr>`;
+      `<tr><td colspan="10"><div class="smsg"><div class="ic">❌</div>Errore: ${esc(err.message)}</div></td></tr>`;
   }
 }
 
@@ -869,9 +869,9 @@ function render() {
     tr.innerHTML = `
       <td><span class="arr">›</span></td>
       <td><strong>${dstr}</strong><br><span style="color:var(--gray);font-size:11px">${tstr}</span></td>
-      <td><strong>${doc.postazione || '—'}</strong>${doc.giornataintera ? ' <span style="font-size:10px;background:#EEF3FB;color:var(--navy2);padding:1px 6px;border-radius:10px;font-weight:700">INT</span>' : ''}</td>
-      <td>${doc.bagnino || '—'}</td>
-      <td style="text-transform:capitalize">${doc.meteo?.stateMare || '—'}</td>
+      <td><strong>${esc(doc.postazione || '—')}</strong>${doc.giornataintera ? ' <span style="font-size:10px;background:#EEF3FB;color:var(--navy2);padding:1px 6px;border-radius:10px;font-weight:700">INT</span>' : ''}</td>
+      <td>${esc(doc.bagnino || '—')}</td>
+      <td style="text-transform:capitalize">${esc(doc.meteo?.stateMare || '—')}</td>
       <td>${bBand(band)}</td>
       <td>${nInt > 0 ? `<span class="bv bv-b">${nInt} interv.</span>` : '<span style="color:#ccc">—</span>'}</td>
       <td>${bChk(pct)}</td>
@@ -924,14 +924,15 @@ function buildDetail(doc) {
     ? '<p style="font-size:13px;color:var(--gray)">Nessun intervento.</p>'
     : doc.interventi.map(i => {
         const oh = i.ora ? toDate(i.ora).toLocaleTimeString('it-IT', {hour:'2-digit',minute:'2-digit'}) : '—';
-        return `<div class="ibox"><strong>${i.tipo || '—'}</strong>
-          <div style="color:var(--gray);font-size:11.5px;margin:2px 0">Ore ${oh} · ${(i.allertato||[]).join(', ')||'nessuno'}</div>
-          <div>${i.descrizione || ''}</div></div>`;
+        const allertati = Array.isArray(i.allertato) ? i.allertato.map(esc).join(', ') : '';
+        return `<div class="ibox"><strong>${esc(i.tipo || '—')}</strong>
+          <div style="color:var(--gray);font-size:11.5px;margin:2px 0">Ore ${esc(oh)} · ${allertati||'nessuno'}</div>
+          <div>${esc(i.descrizione || '')}</div></div>`;
       }).join('');
 
   const fotoHtml = !(doc.foto || []).length
     ? '<p style="font-size:13px;color:var(--gray)">Nessuna foto.</p>'
-    : `<div class="igal">${doc.foto.map(u => `<a href="${u}" target="_blank"><img src="${u}" loading="lazy"></a>`).join('')}</div>`;
+    : `<div class="igal">${doc.foto.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><img src="${esc(u)}" loading="lazy"></a>`).join('')}</div>`;
 
   // Lidi per lido
   let lidiHtml = '';
@@ -948,7 +949,7 @@ function buildDetail(doc) {
           <span style="color:${ok ? 'var(--navy)' : 'var(--gray)'}">${v}</span></div>`;
       }).join('');
       return `<div class="lido-d-group">
-        <div class="lido-d-hd"><span>🏖 ${lido}</span>
+        <div class="lido-d-hd"><span>🏖 ${esc(lido)}</span>
           <span style="color:${done===tot?'#6EE7B7':'#FCD34D'}">${done}/${tot}</span></div>
         <div class="lido-d-body">${items}</div>
       </div>`;
@@ -972,7 +973,7 @@ function buildDetail(doc) {
           <span style="color:${ok ? 'var(--navy)' : 'var(--gray)'}">${v}</span></div>`;
       }).join('');
       return `<div class="lido-d-group">
-        <div class="lido-d-hd"><span>🛶 ${patt}</span>
+        <div class="lido-d-hd"><span>🛶 ${esc(patt)}</span>
           <span style="color:${done===tot?'#6EE7B7':'#FCD34D'}">${done}/${tot}</span></div>
         <div class="lido-d-body">${items}</div>
       </div>`;
@@ -984,19 +985,19 @@ function buildDetail(doc) {
   return `<div class="dinner"><div class="dgrid">
     <div class="dc"><div class="dct">Identificazione</div>
       <div class="dr"><span class="dk">Data/ora</span><span class="dv">${dts}${doc.giornataintera ? ' · <strong>Giornata intera</strong>' : ''}</span></div>
-      <div class="dr"><span class="dk">Postazione</span><span class="dv">${doc.postazione||'—'}</span></div>
-      <div class="dr"><span class="dk">Bagnino</span><span class="dv">${doc.bagnino||'—'}</span></div>
-      <div class="dr"><span class="dk">Pattino</span><span class="dv">${docPattini(doc).join(' · ')||'—'}</span></div>
+      <div class="dr"><span class="dk">Postazione</span><span class="dv">${esc(doc.postazione||'—')}</span></div>
+      <div class="dr"><span class="dk">Bagnino</span><span class="dv">${esc(doc.bagnino||'—')}</span></div>
+      <div class="dr"><span class="dk">Pattino</span><span class="dv">${docPattini(doc).map(esc).join(' · ')||'—'}</span></div>
     </div>
     <div class="dc"><div class="dct">Meteo</div>
-      <div class="dr"><span class="dk">Mare</span><span class="dv">${m.stateMare||'—'}</span></div>
-      <div class="dr"><span class="dk">Cielo</span><span class="dv">${m.cielo||'—'}</span></div>
+      <div class="dr"><span class="dk">Mare</span><span class="dv">${esc(m.stateMare||'—')}</span></div>
+      <div class="dr"><span class="dk">Cielo</span><span class="dv">${esc(m.cielo||'—')}</span></div>
       <div class="dr"><span class="dk">Bandiera</span><span class="dv">${bBand(m.bandiera||'')}</span></div>
     </div>
     <div class="dc"><div class="dct">Presenze / Note</div>
-      <div class="dr"><span class="dk">Affluenza</span><span class="dv">${p.affluenza||'—'}</span></div>
-      <div class="dr"><span class="dk">In acqua</span><span class="dv">${p.inAcqua!=null?p.inAcqua+' pers.':'—'}</span></div>
-      <div class="dr"><span class="dk">Note</span><span class="dv">${doc.note||'—'}</span></div>
+      <div class="dr"><span class="dk">Affluenza</span><span class="dv">${esc(p.affluenza||'—')}</span></div>
+      <div class="dr"><span class="dk">In acqua</span><span class="dv">${p.inAcqua!=null?esc(p.inAcqua)+' pers.':'—'}</span></div>
+      <div class="dr"><span class="dk">Note</span><span class="dv" style="white-space:pre-wrap">${esc(doc.note||'—')}</span></div>
     </div>
     <div class="dc s3"><div class="dct">Checklist postazione</div><div class="ckgrid">${chkHtml}</div></div>
     <div class="dc s2"><div class="dct">Interventi e Soccorsi</div>${intHtml}</div>
@@ -1028,14 +1029,14 @@ function buildMalert() {
   const rows = alerts.map(d => {
     const dt  = toDate(d.dataOra);
     const ora = dt.toLocaleTimeString('it-IT', {hour:'2-digit',minute:'2-digit'});
-    const chips = allMancanze(d).map(m => `<span class="mchip">${m}</span>`).join('');
+    const chips = allMancanze(d).map(m => `<span class="mchip">${esc(m)}</span>`).join('');
     const lidiCoperti = docLidi(d).join(', ');
     return `<div class="mrow"><div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
-        <span class="mpost">${d.postazione}</span>
-        <span class="mmeta">${d.bagnino||'—'} · ore ${ora}</span>
+        <span class="mpost">${esc(d.postazione)}</span>
+        <span class="mmeta">${esc(d.bagnino||'—')} · ore ${esc(ora)}</span>
       </div>
-      ${lidiCoperti ? `<div style="font-size:11px;color:var(--gray);margin-bottom:4px">🏖 ${lidiCoperti}</div>` : ''}
+      ${lidiCoperti ? `<div style="font-size:11px;color:var(--gray);margin-bottom:4px">🏖 ${esc(lidiCoperti)}</div>` : ''}
       <div class="mchips">${chips}</div>
     </div></div>`;
   }).join('');
@@ -1209,9 +1210,9 @@ function renderStats() {
       const tr = document.createElement('tr');
       tr.style.borderBottom = '1px solid var(--border)';
       tr.innerHTML = `
-        <td style="padding:5px 10px"><strong>${r.p}</strong>
+        <td style="padding:5px 10px"><strong>${esc(r.p)}</strong>
           <span style="font-size:10px;background:#EEF3FB;color:var(--navy2);padding:1px 6px;border-radius:10px;font-weight:700">${g.pr.nome}</span>
-          <span style="color:var(--gray);font-size:11px">${nomeDaDocs(r.p, g.docs)}</span></td>
+          <span style="color:var(--gray);font-size:11px">${esc(nomeDaDocs(r.p, g.docs))}</span></td>
         <td style="padding:5px 10px;text-align:center">${r.diari}</td>
         <td style="padding:5px 10px;text-align:center">${r.interventi}</td>
         <td style="padding:5px 10px;text-align:center">${r.foto}</td>
@@ -1625,7 +1626,47 @@ function exportCSV() {
 // ═══════════════════════════════════════
 //  HELPERS
 // ═══════════════════════════════════════
-function toDate(v){ return v?.toDate?v.toDate():(v?new Date(v):new Date(0)); }
+function toDate(v){ return typeof v?.toDate==='function'?v.toDate():(v?new Date(v):new Date(0)); }
+
+// ═══════════════════════════════════════
+//  DIFESA DAI DIARI MALEVOLI
+//  La collection diariogiornaliero e' scrivibile da chiunque, quindi un
+//  documento puo' contenere codice al posto del testo, o avere una forma
+//  diversa da quella che scrive la pagina. Ogni valore che finisce in
+//  innerHTML passa da esc(); ogni documento, appena letto, da normalizza().
+// ═══════════════════════════════════════
+function esc(v){
+  return String(v==null?'':v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+// Solo link a file del nostro Storage: niente javascript:, niente siti esterni
+const BUCKET_FOTO = ['app-segnalazioni-omnia-roseto.firebasestorage.app','app-segnalazioni-omnia-roseto.appspot.com'];
+function urlFotoValido(u){
+  if (typeof u !== 'string') return false;
+  try {
+    const x = new URL(u);
+    return x.protocol === 'https:' && x.hostname === 'firebasestorage.googleapis.com'
+        && BUCKET_FOTO.some(b => x.pathname.startsWith(`/v0/b/${b}/o/`));
+  } catch(e) { return false; }
+}
+function normalizza(doc){
+  const ogg = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  const testo = v => (v == null ? v : String(v));
+  doc.postazione = testo(doc.postazione);
+  doc.bagnino    = testo(doc.bagnino);
+  doc.note       = testo(doc.note);
+  doc.meteo      = ogg(doc.meteo);
+  doc.presenze   = ogg(doc.presenze);
+  if (doc.checklist        != null) doc.checklist        = ogg(doc.checklist);
+  // lidi e pattini: mappe di mappe, ogni voce interna deve essere un oggetto
+  const mappe = v => Object.fromEntries(Object.entries(ogg(v)).map(([k, x]) => [k, ogg(x)]));
+  if (doc.lidiChecklist    != null) doc.lidiChecklist    = mappe(doc.lidiChecklist);
+  if (doc.pattiniChecklist != null) doc.pattiniChecklist = mappe(doc.pattiniChecklist);
+  doc.interventi = Array.isArray(doc.interventi) ? doc.interventi.filter(i => i && typeof i === 'object') : [];
+  doc.foto       = Array.isArray(doc.foto) ? doc.foto.filter(urlFotoValido) : [];
+  return doc;
+}
 function fmt(d){ return d.toISOString().slice(0,10); }
 function ymd(d){
   const dt = d instanceof Date ? d : new Date(d);
