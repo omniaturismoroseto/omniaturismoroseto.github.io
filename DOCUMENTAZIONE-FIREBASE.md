@@ -260,6 +260,13 @@ Tre scelte deliberate, da non smontare per sbaglio:
 3. **Niente Telegram, niente `replyTo`, niente mail di conferma.** La
    segnalazione arriva a una sola casella, quella della direzione, perche'
    puo' riguardare un collega o un responsabile.
+4. **Le normali arrivano insieme la sera** (dall'8 dicembre 2026). Alle 20
+   una sola mail le riporta tutte, in ordine casuale, e poi le cancella da
+   Firestore. Prima partiva una mail per segnalazione pochi secondi dopo
+   l'invio: l'ora della mail, l'ora di creazione del documento e i log della
+   function dicevano al minuto quando era stata scritta. Le urgenti vanno in
+   `segnalazioniUrgenti` e partono subito, e la pagina lo dice. Dettagli in
+   `funzioni-cloud/LEGGIMI.md`.
 
 Il campo recapito e' facoltativo: compilarlo e' una scelta di chi scrive, ed e'
 l'unico modo in cui puo' ricevere risposta.

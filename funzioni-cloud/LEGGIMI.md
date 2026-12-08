@@ -3,12 +3,12 @@
 Questa cartella contiene due functions:
 
 - **`candidature.js`** → `notificaCandidatura`, le mail delle candidature
-- **`segnalazioni-interne.js`** → `notificaSegnalazioneInterna`, le segnalazioni anonime
+- **`segnalazioni-interne.js`** → `riepilogoSegnalazioniInterne` e
+  `notificaSegnalazioneUrgente`, le segnalazioni anonime
 
 Si installano allo stesso modo. Sotto, i passaggi descritti per le
 candidature valgono per entrambe: dove si legge `candidature.js` vale anche
-`segnalazioni-interne.js`, e dove si legge `notificaCandidatura` vale anche
-`notificaSegnalazioneInterna`.
+`segnalazioni-interne.js`. I comandi propri delle segnalazioni sono in fondo.
 
 ---
 
@@ -183,8 +183,16 @@ Dopo ogni modifica, ri-deploya con il comando del punto 4.
 
 ## Segnalazioni interne anonime
 
-La pagina `/segnalazioni-interne` salva in `segnalazioniInterne`. La function
-`notificaSegnalazioneInterna` manda **una sola mail**, alla direzione.
+La pagina `/segnalazioni-interne` salva in due raccolte:
+
+| Raccolta | Cosa ci finisce | Function | Quando arriva la mail |
+|---|---|---|---|
+| `segnalazioniInterne` | le normali | `riepilogoSegnalazioniInterne` | ogni sera alle 20, **tutte in una mail**, in ordine casuale |
+| `segnalazioniUrgenti` | le urgenti | `notificaSegnalazioneUrgente` | subito, una per mail |
+
+Dopo l'invio il documento viene **cancellato**: la mail e' l'unica copia.
+Se l'invio fallisce il documento resta, e la normale riparte col riepilogo
+del giorno dopo.
 
 Differenze volute rispetto alle candidature:
 
@@ -194,20 +202,29 @@ Differenze volute rispetto alle candidature:
   recapito, lo trovi nel corpo della mail.
 - **Niente mail di conferma**, per lo stesso motivo.
 
-In `index.js` serve una riga in piu':
+In `index.js` servono due righe:
 
 ```js
-exports.notificaSegnalazioneInterna = require('./segnalazioni-interne').notificaSegnalazioneInterna;
+exports.riepilogoSegnalazioniInterne = require('./segnalazioni-interne').riepilogoSegnalazioniInterne;
+exports.notificaSegnalazioneUrgente  = require('./segnalazioni-interne').notificaSegnalazioneUrgente;
 ```
 
 Poi:
 
 ```bash
-firebase deploy --only functions:diario:notificaSegnalazioneInterna
+firebase deploy --only functions:diario:riepilogoSegnalazioniInterne,functions:diario:notificaSegnalazioneUrgente
 ```
 
 Usa lo stesso secret `GMAIL_APP_PASSWORD` gia' configurato: non serve crearne
-un altro.
+un altro. L'orario del riepilogo e' `ORA_RIEPILOGO` in cima al file.
+
+La vecchia function `notificaSegnalazioneInterna` (una mail per ogni
+segnalazione, appena scritta) e' stata sostituita l'8 dicembre 2026 e va
+tolta da `index.js` e dal progetto:
+
+```bash
+firebase functions:delete notificaSegnalazioneInterna --region europe-west1
+```
 
 ### Sull'anonimato
 
@@ -216,3 +233,16 @@ il giorno, perche' in una squadra piccola l'ora esatta basterebbe a capire chi
 era in turno. La regola Firestore usa `hasOnly`, quindi nessuno puo' aggiungere
 campi al documento: l'anonimato non dipende dalla buona fede della pagina, ma
 dal server che rifiuta qualsiasi campo in piu'.
+
+Fino all'8 dicembre 2026 pero' l'orario usciva da altre parti: la mail
+partiva pochi secondi dopo l'invio (e Gmail ne mostra l'ora), Firestore
+conserva l'ora di creazione di ogni documento e i log della function
+registravano ogni esecuzione. Per questo ora:
+
+- le normali **non attivano nessuna function** quando vengono scritte, quindi
+  nei log non resta niente;
+- arrivano **insieme la sera**, mescolate, e il log del riepilogo scrive solo
+  quante erano;
+- dopo l'invio vengono **cancellate**, quindi non resta l'ora di creazione;
+- le urgenti partono subito per forza: la pagina dice chiaramente che in quel
+  caso dall'ora della mail si capisce quando sono state scritte.

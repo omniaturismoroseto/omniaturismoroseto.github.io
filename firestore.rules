@@ -89,20 +89,39 @@ service cloud.firestore {
     // aggiungere al documento qualunque campo diverso da questi, quindi
     // nessuno puo' infilarci un identificativo e rompere l'anonimato
     // promesso dalla pagina. Niente lettura dal web: le segnalazioni si
-    // leggono dalla console e dalla Cloud Function, che usa l'Admin SDK.
+    // leggono dalla mail; la Cloud Function usa l'Admin SDK e, dopo
+    // l'invio, le cancella.
+    //   segnalazioniInterne -> riepilogo serale, in ordine casuale
+    //   segnalazioniUrgenti -> mail subito
+    // 'Urgente' e' ammesso anche tra le normali per le pagine aperte prima
+    // della modifica: finiscono nel riepilogo invece di andare perse.
+    function segnalazioneValida(d) {
+      return d.keys().hasOnly(
+               ['categoria','urgenza','messaggio','dove','contatto','data','stato','origine'])
+          && d.keys().hasAll(['categoria','urgenza','messaggio','data','stato'])
+          && d.stato == 'nuova'
+          && d.categoria is string
+          && d.categoria.size() < 60
+          && d.urgenza in ['Normale', 'Urgente']
+          && d.messaggio is string
+          && d.messaggio.size() > 9
+          && d.messaggio.size() <= 3500
+          && d.data is string
+          && d.data.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && d.get('dove', '') is string
+          && d.get('dove', '').size() <= 100
+          && d.get('contatto', '') is string
+          && d.get('contatto', '').size() <= 150
+          && d.get('origine', '') is string
+          && d.get('origine', '').size() <= 40;
+    }
     match /segnalazioniInterne/{doc} {
-      allow create: if request.resource.data.keys().hasOnly(
-                         ['categoria','urgenza','messaggio','dove','contatto','data','stato','origine'])
-                    && request.resource.data.stato == 'nuova'
-                    && request.resource.data.categoria is string
-                    && request.resource.data.categoria.size() < 60
-                    && request.resource.data.messaggio is string
-                    && request.resource.data.messaggio.size() > 9
-                    && request.resource.data.messaggio.size() <= 3500
-                    && request.resource.data.data is string
-                    && request.resource.data.data.size() == 10
-                    && request.resource.data.get('dove', '').size() <= 100
-                    && request.resource.data.get('contatto', '').size() <= 150;
+      allow create: if segnalazioneValida(request.resource.data);
+      allow read, update, delete: if false;
+    }
+    match /segnalazioniUrgenti/{doc} {
+      allow create: if segnalazioneValida(request.resource.data)
+                    && request.resource.data.urgenza == 'Urgente';
       allow read, update, delete: if false;
     }
     match /meteoGiornaliero/{data} {
