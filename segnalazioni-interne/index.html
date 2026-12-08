@@ -126,11 +126,11 @@
     </div>
     <div class="patto-card">
       <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg> Cosa non ci arriva</h3>
-      <p>Nessun nome, nessuna email, nessun telefono. <b>Nemmeno l'orario</b>: salviamo solo il giorno, così non si risale a chi era in turno.</p>
+      <p>Nessun nome, nessuna email, nessun telefono. <b>Nemmeno l'orario</b>: salviamo solo il giorno, e le segnalazioni ci arrivano tutte insieme <b>la sera</b>, in ordine casuale. Così non si risale a chi era in turno.</p>
     </div>
     <div class="patto-card">
       <h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg> Chi la legge</h3>
-      <p>Solo la direzione, per email. <b>Nessun responsabile la leggerà</b>, e non compare in nessun pannello.</p>
+      <p>Solo la direzione, per email. <b>Nessun responsabile la leggerà</b>, non compare in nessun pannello e, appena inviata la mail, viene <b>cancellata</b> dal database.</p>
     </div>
   </div>
 </section>
@@ -160,13 +160,14 @@
         <label class="opt"><input type="radio" name="urgenza" value="Normale" checked><span>Può aspettare</span></label>
         <label class="opt"><input type="radio" name="urgenza" value="Urgente"><span>Urgente</span></label>
       </div>
-      <span class="hint">Se è un pericolo immediato non usare questo modulo: chiama il 328 476 9641.</span>
+      <span class="hint">Le urgenti non aspettano la sera: ci arrivano <b>subito</b>, una per volta, quindi dall'ora della mail si capisce quando l'hai scritta. Se è un pericolo immediato non usare questo modulo: chiama il 328 476 9641.</span>
     </div>
 
     <div class="field">
       <label for="messaggio">Cosa vuoi dirci <span class="req">*</span></label>
       <textarea id="messaggio" name="messaggio" maxlength="3500" placeholder="Racconta con parole tue. Più sei preciso su cosa succede e cosa servirebbe, più è facile intervenire."></textarea>
       <span class="conta" id="conta">0 / 3500</span>
+      <span class="hint">Non firmarti. Ricorda che anche dettagli molto precisi, o il tuo modo di scrivere, possono far capire chi sei.</span>
     </div>
 
     <div class="field">
@@ -200,7 +201,7 @@
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
     </div>
     <h3>Ricevuto, grazie</h3>
-    <p>La tua segnalazione è arrivata alla direzione. Non sappiamo chi l'ha scritta, e va bene così.</p>
+    <p id="doneTesto">La tua segnalazione è salvata: la direzione la riceve stasera, insieme alle altre della giornata. Non sappiamo chi l'ha scritta, e va bene così.</p>
     <p id="doneContatto" style="display:none">Hai lasciato un recapito: ti risponderemo lì appena possibile.</p>
     <p style="color:rgba(143,165,190,.6);font-size:13px;margin-bottom:0">Puoi chiudere questa pagina. Se più avanti vorrai aggiungere qualcosa, riapri il modulo e scrivi di nuovo.</p>
   </div>
@@ -299,10 +300,15 @@ form.addEventListener('submit', async (e) => {
 
   const contatto = $('contatto').value.trim().slice(0, 150);
 
+  const urgenza = (form.querySelector('input[name="urgenza"]:checked') || {}).value === 'Urgente'
+    ? 'Urgente' : 'Normale';
+
   try {
-    await db.collection('segnalazioniInterne').add({
+    // Le urgenti vanno in una raccolta a parte, che manda la mail subito.
+    // Le normali non attivano niente: partono col riepilogo della sera.
+    await db.collection(urgenza === 'Urgente' ? 'segnalazioniUrgenti' : 'segnalazioniInterne').add({
       categoria: categoria.value,
-      urgenza:   (form.querySelector('input[name="urgenza"]:checked') || {}).value || 'Normale',
+      urgenza:   urgenza,
       messaggio: testo.slice(0, 3500),
       dove:      $('dove').value.trim().slice(0, 100),
       contatto:  contatto,
@@ -313,6 +319,8 @@ form.addEventListener('submit', async (e) => {
     form.style.display = 'none';
     $('introForm').style.display = 'none';
     if (contatto) $('doneContatto').style.display = 'block';
+    if (urgenza === 'Urgente') $('doneTesto').textContent =
+      'La tua segnalazione urgente è arrivata alla direzione. Non sappiamo chi l\u2019ha scritta, e va bene così.';
     const done = $('done');
     done.classList.add('show');
     done.scrollIntoView({ behavior: 'smooth', block: 'center' });
