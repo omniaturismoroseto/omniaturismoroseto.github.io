@@ -221,6 +221,13 @@ Si impostano con `firebase functions:secrets:set NOME`.
   una conferma al giorno per indirizzo e si ferma oltre 20 candidature in
   un'ora. Sistemati anche l'avviso Telegram (si perdeva con un `_`
   nell'email) e il link WhatsApp dei cellulari che iniziano per 39x.
+- **Account di prova eliminati e notifiche agli ex account** (dall'8
+  dicembre 2026). Gli account di prova con ruolo operatore
+  (`__claude…`, `debug-operator-test`) non esistono piu'. Nell'app
+  segnalazioni (`functions/tokenOperatori.js`) l'eliminazione di un account
+  dal pannello cancella anche i suoi token di notifica, e prima di ogni
+  allarme si scartano i dispositivi di account eliminati o disattivati.
+  Se il controllo non riesce, l'allarme parte comunque a tutti.
 
 ## Dove sta il codice
 
@@ -263,11 +270,6 @@ l'unico modo in cui puo' ricevere risposta.
   inserire voci. Le regole lo consentono perché la pagina non autentica.
   *Deciso l'11/11/2026: sospeso. L'accesso verrà gestito quando il diario
   confluirà nell'app del dispositivo, non con un login sulla pagina web.*
-- **Account di prova da cancellare**: `__claudeProdVerify__`,
-  `__claudeRebuildTest__`, `__claudeVerifyFix__`, `__claudeStationTest__`,
-  `debug-operator-test`. Hanno ruolo operatore.
-  *Deciso l'11/11/2026: verranno rimossi dall'app segnalazioni alla prossima
-  modifica di quella app.*
 ### App Check — attivato, in osservazione dall'11 novembre 2026
 
 App Check verifica che una richiesta arrivi davvero dalle vostre pagine e non
