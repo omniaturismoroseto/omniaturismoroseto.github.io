@@ -1,32 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Il diario scrive da browser anonimo: diariogiornaliero.html e
-    // admin-diario.html non autenticano. Resta cosi' finche' il diario non
-    // confluisce nell'app postazioni.
-    // Niente update ne' delete: lo storico non e' alterabile dall'esterno.
-    match /diariogiornaliero/{doc} {
-      allow read, create: if true;
-    }
-    // Contatti Telegram del diario. Da quando admin-diario.html chiede le
-    // credenziali, qui entrano solo gli account dell'app segnalazioni con
-    // ruolo admin o coordinator: niente piu' lettura anonima dei contatti.
-    // La scrittura deve inoltre avere la forma esatta che usa la pagina:
-    // nessun campo arbitrario, nessuna lista enorme. Il documento non e'
-    // cancellabile e nessun altro documento puo' nascere dentro config.
-    // Le Cloud Functions usano l'Admin SDK e ignorano queste regole.
-    function autorizzato() {
-      return request.auth != null
-             && request.auth.token.role in ['admin', 'coordinator'];
-    }
-    match /config/telegram_diario {
-      allow read: if autorizzato();
-      allow write: if autorizzato()
-                   && request.resource.data.keys().hasOnly(['chat_ids', 'updated'])
-                   && request.resource.data.chat_ids is list
-                   && request.resource.data.chat_ids.size() > 0
-                   && request.resource.data.chat_ids.size() <= 20;
-    }
+    // Il diario sta nell'app Omnia ALS HR (dicembre 2026). I diari del 2026
+    // (diariogiornaliero) restano qui come archivio, chiusi a tutti: si
+    // vedono solo dalla console. Chiuso anche config/telegram_diario: lo
+    // legge ancora la Cloud Function delle candidature, con l'Admin SDK, e
+    // i destinatari si cambiano dalla console.
     // Il modulo /candidature del sito scrive da browser anonimo.
     // Niente read dal web: le candidature si leggono dalla console e
     // dalla Cloud Function, che usa l'Admin SDK e ignora le regole.

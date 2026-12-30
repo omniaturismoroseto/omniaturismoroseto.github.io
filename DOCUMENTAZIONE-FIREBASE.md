@@ -32,7 +32,7 @@ con **due file di regole separati**.
 | Database | Chi lo usa | Regole |
 |---|---|---|
 | **Realtime Database** | App segnalazioni (`reports`) | solo dalla console Firebase |
-| **Cloud Firestore** | Diario, candidature, configurazione | `firestore.rules` in questo repository |
+| **Cloud Firestore** | Candidature, segnalazioni interne, configurazione, archivio dei diari 2026 | `firestore.rules` in questo repository |
 
 Le regole del Realtime Database usano i ruoli degli utenti
 (`auth.token.role`): `admin`, `coordinator`, `cp`, `forze_ordine`,
@@ -42,8 +42,8 @@ Le regole del Realtime Database usano i ruoli degli utenti
 
 | Collection | Scritta da | Letta da |
 |---|---|---|
-| `diariogiornaliero` | `diariogiornaliero.html` | `admin-diario.html` |
-| `config/telegram_diario` | `admin-diario.html` | pannello admin e Cloud Function |
+| `diariogiornaliero` | nessuno: archivio 2026, copiato in Omnia ALS HR | solo console |
+| `config/telegram_diario` | solo console | `notificaCandidatura` (destinatari dell'avviso Telegram: **non cancellarlo**) |
 | `candidature` | `candidature/index.html` | solo console e Cloud Function |
 | `segnalazioniInterne` | `segnalazioni-interne/index.html` | solo console e Cloud Function |
 | `meteoGiornaliero`, `osservazioniManuali`, `stazioneLocale`, `stazioniPubblicheNetatmo`, `calibrazioneMeteo`, `statisticheStoriche`, `statoRadar`, `statoSistema`, `grigliaAdriatico`, `meteoCroazia`, `previsioneEnsemble` | sistema meteo | utenti autenticati |
@@ -59,7 +59,7 @@ regole dalla console le perde al deploy successivo.
 | File | Cosa copre |
 |---|---|
 | `firestore.rules` | tutte le collection Firestore |
-| `storage.rules` | foto e video del diario |
+| `storage.rules` | tutto chiuso (archivio delle foto del diario 2026) |
 | `firebase.json` | dice a Firebase dove trovare i due file |
 | `.firebaserc` | progetto predefinito, evita di scrivere `--project` |
 
@@ -167,8 +167,6 @@ proprio, con `"codebase": "diario"`.
 |---|---|
 | `notificaCandidatura` | manda le mail a ogni nuova candidatura (vedi `funzioni-cloud/LEGGIMI.md`) |
 | `notificaSegnalazioneInterna` | manda alla direzione le segnalazioni anonime del personale |
-| `inviaTestTelegram` | messaggio di prova dal pannello admin |
-| altre del diario | promemoria e notifiche Telegram |
 
 Deploy di una sola function:
 
@@ -183,13 +181,21 @@ Valori cifrati nel Secret Manager, mai nel codice:
 | Secret | Usato da |
 |---|---|
 | `GMAIL_APP_PASSWORD` | invio mail delle candidature |
-| `TELEGRAM_BOT_TOKEN` | notifiche Telegram |
+| `TELEGRAM_BOT_TOKEN` | avviso Telegram delle candidature |
 
 Si impostano con `firebase functions:secrets:set NOME`.
 
 ---
 
 ## Risolto
+
+- **Il diario non sta piu' sul sito** (dicembre 2026). Si compila e si gestisce
+  nell'app Omnia ALS HR, dove sono stati copiati i 3.758 diari e gli 8
+  interventi del 2026. `admin-diario.html` non esiste piu', `diariogiornaliero.html`
+  e' solo un avviso che porta all'app. Gli originali restano in Firestore e in
+  Storage, chiusi a tutti. Spente le funzioni del diario (`onDiarioCreato`, i
+  quattro promemoria, `telegramWebhook`, `inviaTestTelegram`, `controllaWebhook`).
+  Le voci qui sotto che parlano di quelle pagine sono storia.
 
 - **`admin-diario.html` chiede le credenziali** (dal 11 novembre 2026). Entrano
   solo gli account con ruolo `admin` o `coordinator`; prima dell'accesso la
@@ -273,10 +279,6 @@ l'unico modo in cui puo' ricevere risposta.
 
 ## Cose note e non ancora risolte
 
-- **`diariogiornaliero.html` è pubblico**: chiunque può leggere lo storico e
-  inserire voci. Le regole lo consentono perché la pagina non autentica.
-  *Deciso l'11/11/2026: sospeso. L'accesso verrà gestito quando il diario
-  confluirà nell'app del dispositivo, non con un login sulla pagina web.*
 ### App Check — attivato, in osservazione dall'11 novembre 2026
 
 App Check verifica che una richiesta arrivi davvero dalle vostre pagine e non
