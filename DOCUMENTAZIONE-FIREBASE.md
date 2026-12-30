@@ -192,7 +192,7 @@ Si impostano con `firebase functions:secrets:set NOME`.
 - **Il diario non sta piu' sul sito** (dicembre 2026). Si compila e si gestisce
   nell'app Omnia ALS HR, dove sono stati copiati i 3.758 diari e gli 8
   interventi del 2026. `admin-diario.html` non esiste piu', `diariogiornaliero.html`
-  e' solo un avviso che porta all'app. Gli originali restano in Firestore e in
+  e' solo un avviso generico («A breve la nuova pagina»). Gli originali restano in Firestore e in
   Storage, chiusi a tutti. Spente le funzioni del diario (`onDiarioCreato`, i
   quattro promemoria, `telegramWebhook`, `inviaTestTelegram`, `controllaWebhook`).
   Le voci qui sotto che parlano di quelle pagine sono storia.
