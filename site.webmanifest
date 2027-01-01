@@ -1,0 +1,11 @@
+{
+  "name": "Omnia Adriatic Lifeguard Service",
+  "short_name": "Omnia ALS",
+  "icons": [
+    { "src": "/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/logo-condivisione.png", "sizes": "320x320", "type": "image/png" }
+  ],
+  "theme_color": "#07111f",
+  "background_color": "#07111f",
+  "display": "browser"
+}
