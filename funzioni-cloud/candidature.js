@@ -166,8 +166,22 @@ function mailInterna(d) {
 }
 
 // ── MAIL DI CONFERMA AL CANDIDATO ─────────────────────────
+// Cosa succede dopo, secondo la scelta: segue "ti ricontattiamo al numero X".
+// Le stesse frasi sono nella pagina (candidature/index.html, PROSSIMO_PASSO):
+// se cambiano qui, cambiarle anche la'.
+const PROSSIMO_PASSO = {
+  'Corso di formazione':
+    'con date, orari e costi del corso.',
+  'Lavoro (sono già brevettato/a)':
+    'per un colloquio e per parlarti della prossima stagione. Tieni a portata di mano il brevetto.',
+  'Corso + lavoro':
+    'con date, orari e costi del corso. Dopo il brevetto entri nelle selezioni per la stagione.'
+};
+
 function mailConferma(d) {
   const nome = String(d.nome || '').split(' ')[0] || '';
+  const passo = PROSSIMO_PASSO[d.obiettivo] || PROSSIMO_PASSO['Corso di formazione'];
+  const conCorso = d.obiettivo !== 'Lavoro (sono già brevettato/a)';
   const corpo = `<!DOCTYPE html>
 <html><body style="margin:0;padding:24px 12px;background:#eef1f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:6px;overflow:hidden;box-shadow:0 2px 12px rgba(7,17,31,.08)">
@@ -177,13 +191,13 @@ function mailConferma(d) {
     </div>
     <div style="padding:28px 26px;color:#1a3a5c;font-size:15px;line-height:1.7">
       <p style="margin:0 0 16px">Ciao ${esc(nome)},</p>
-      <p style="margin:0 0 16px">grazie per esserti candidato come <b>assistente bagnanti</b> (mare e piscina). La tua richiesta è arrivata al nostro ufficio: la valutiamo e ti ricontattiamo al numero <b>${esc(d.telefono)}</b> con tutti i dettagli su date, orari e costi del corso.</p>
+      <p style="margin:0 0 16px">grazie per la tua candidatura come <b>assistente bagnanti</b> (mare e piscina). La richiesta è arrivata al nostro ufficio: la valutiamo e ti ricontattiamo al numero <b>${esc(d.telefono)}</b> ${esc(passo)}</p>
       <p style="margin:0 0 20px">Se nel frattempo hai domande, puoi scriverci direttamente su WhatsApp.</p>
       <p style="margin:0 0 26px;text-align:center">
         <a href="https://wa.me/393284769641" style="display:inline-block;background:#ff5c1a;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 30px;border-radius:3px">Scrivici su WhatsApp</a>
       </p>
       <p style="margin:0;padding-top:18px;border-top:1px solid #e6eaef;color:#6b7f96;font-size:13px">
-        Sede del corso: <b style="color:#1a3a5c">Rosetana Nuoto — Piscina Comunale</b>, Roseto degli Abruzzi.<br>
+        ${conCorso ? 'Sede del corso: <b style="color:#1a3a5c">Rosetana Nuoto o altra Federata FIN</b>.<br>' : ''}
         Info: +39 328 476 9641 · omniaturismoroseto@gmail.com
       </p>
     </div>
@@ -197,7 +211,7 @@ function mailConferma(d) {
   return {
     subject: 'Abbiamo ricevuto la tua candidatura — Omnia Lifeguard Service',
     html: corpo,
-    text: `Ciao ${nome},\n\ngrazie per esserti candidato come assistente bagnanti (mare e piscina).\nLa tua richiesta è arrivata: ti ricontattiamo al ${d.telefono} con date, orari e costi del corso.\n\nInfo e domande: WhatsApp +39 328 476 9641 — omniaturismoroseto@gmail.com\nSede del corso: Rosetana Nuoto, Piscina Comunale, Roseto degli Abruzzi.\n\nOmnia Servizi al Turismo S.r.l.s.`
+    text: `Ciao ${nome},\n\ngrazie per la tua candidatura come assistente bagnanti (mare e piscina).\nLa richiesta è arrivata: la valutiamo e ti ricontattiamo al ${d.telefono} ${passo}\n\nInfo e domande: WhatsApp +39 328 476 9641 — omniaturismoroseto@gmail.com\n${conCorso ? 'Sede del corso: Rosetana Nuoto o altra Federata FIN.\n' : ''}\nOmnia Servizi al Turismo S.r.l.s.`
   };
 }
 

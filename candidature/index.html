@@ -346,7 +346,7 @@
           <option>Locandina / volantino</option>
           <option>Passaparola</option>
           <option>Sito web</option>
-          <option>Rosetana Nuoto / Piscina comunale</option>
+          <option>Rosetana Nuoto o altra società FIN</option>
           <option>Altro</option>
         </select>
       </div>
@@ -383,8 +383,8 @@
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
     </div>
     <h3>Candidatura inviata!</h3>
-    <p>Grazie <b id="doneNome">!</b> Abbiamo ricevuto la tua candidatura e ti abbiamo mandato una mail di conferma.</p>
-    <p>Ti ricontattiamo al numero che ci hai lasciato con tutti i dettagli su date, orari e costi del corso. Se nel frattempo hai domande, scrivici pure su WhatsApp.</p>
+    <p>Grazie <b id="doneNome">!</b> Abbiamo ricevuto la tua candidatura. A breve dovresti ricevere una mail di conferma: se non la trovi, guarda nello spam.</p>
+    <p><span id="donePasso">Ti ricontattiamo al numero che ci hai lasciato con date, orari e costi del corso.</span> Se nel frattempo hai domande, scrivici pure su WhatsApp.</p>
     <div class="actions">
       <a class="btn-primary" href="https://wa.me/393284769641?text=Ciao%2C%20ho%20appena%20inviato%20la%20candidatura%20dal%20sito" target="_blank" rel="noopener">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.75-1.64-2.05-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.22 3.08c.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.69.25-1.28.17-1.41-.07-.13-.27-.2-.57-.35zM12 2a10 10 0 00-8.6 15.1L2 22l5.05-1.32A10 10 0 1012 2z"/></svg>
@@ -494,7 +494,7 @@ function aggiornaEta() {
   if (eta === null) { hint.textContent = ''; box.classList.remove('show'); setObbligoGenitore(false); return; }
   if (eta < 0 || eta > 100) { hint.textContent = 'Controlla la data inserita.'; box.classList.remove('show'); setObbligoGenitore(false); return; }
   if (eta < 16) {
-    hint.innerHTML = '<span style="color:var(--err)">Il corso è riservato ai maggiori di 16 anni. Scrivici su WhatsApp per valutare il tuo caso.</span>';
+    hint.innerHTML = '<span style="color:var(--err)">Per il corso e per lavorare servono almeno 16 anni. Scrivici su WhatsApp per valutare il tuo caso.</span>';
     box.classList.remove('show'); setObbligoGenitore(false);
   } else if (eta < 18) {
     hint.textContent = eta + ' anni — serve l’autorizzazione di un genitore.';
@@ -609,6 +609,17 @@ function valida() {
 // ══════════════════════════════════════
 //  INVIO
 // ══════════════════════════════════════
+// Cosa succede dopo, secondo la scelta. Le stesse frasi sono nella mail
+// di conferma (funzioni-cloud/candidature.js): se cambiano qui, cambiarle anche la'.
+const PROSSIMO_PASSO = {
+  'Corso di formazione':
+    'Ti ricontattiamo al numero che ci hai lasciato con date, orari e costi del corso.',
+  'Lavoro (sono già brevettato/a)':
+    'Ti ricontattiamo al numero che ci hai lasciato per un colloquio e per parlarti della prossima stagione. Tieni a portata di mano il brevetto.',
+  'Corso + lavoro':
+    'Ti ricontattiamo al numero che ci hai lasciato con date, orari e costi del corso. Dopo il brevetto entri nelle selezioni per la stagione.'
+};
+
 const selezionati = (nome) => [...form.querySelectorAll('input[name="' + nome + '"]:checked')].map(e => e.value);
 const txt = (id, max) => $(id).value.trim().slice(0, max);
 
@@ -658,6 +669,7 @@ form.addEventListener('submit', async (e) => {
     form.style.display = 'none';
     $('introForm').style.display = 'none';
     $('doneNome').textContent = dati.nome.split(' ')[0] + '!';
+    $('donePasso').textContent = PROSSIMO_PASSO[dati.obiettivo] || PROSSIMO_PASSO['Corso di formazione'];
     const done = $('done');
     done.classList.add('show');
     done.scrollIntoView({ behavior: 'smooth', block: 'center' });
