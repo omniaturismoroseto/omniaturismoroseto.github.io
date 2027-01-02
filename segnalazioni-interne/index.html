@@ -18,7 +18,7 @@
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
     --navy:#07111f;--deep:#0b1a2e;--mid:#112240;--ocean:#1a3a5c;
-    --orange:#ff5c1a;--orange2:#ff8c42;--white:#f0ede8;--muted:#8fa5be;--line:rgba(255,255,255,0.08);
+    --orange:#ff5c1a;--orange2:#ff8c42;--btn:#d4450c;--btn2:#b93b09;--white:#f0ede8;--muted:#8fa5be;--line:rgba(255,255,255,0.08);
     --ok:#36c28b;--err:#ff5f56;
   }
   html { scroll-behavior: smooth; }
@@ -58,13 +58,13 @@
   .field { display:flex;flex-direction:column;gap:8px;margin-bottom:26px; }
   .field > label { font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted); }
   .field .req { color:var(--orange); }
-  .hint { font-size:12.5px;color:rgba(143,165,190,.65);line-height:1.55; }
+  .hint { font-size:12.5px;color:rgba(143,165,190,.85);line-height:1.55; }
   input[type=text],textarea { width:100%;background:var(--mid);border:1px solid var(--line);color:var(--white);font-family:'DM Sans',sans-serif;font-size:15px;font-weight:300;padding:13px 14px;border-radius:2px;transition:border-color .2s,background .2s; }
   input:focus,textarea:focus { outline:none;border-color:var(--orange);background:var(--ocean); }
-  input::placeholder,textarea::placeholder { color:rgba(143,165,190,.45); }
+  input::placeholder,textarea::placeholder { color:rgba(143,165,190,.75); }
   textarea { resize:vertical;min-height:170px;line-height:1.65; }
   .invalid { border-color:var(--err) !important; }
-  .conta { font-size:12px;color:rgba(143,165,190,.55);text-align:right; }
+  .conta { font-size:12px;color:rgba(143,165,190,.85);text-align:right; }
 
   .opts { display:flex;flex-wrap:wrap;gap:10px; }
   .opt { position:relative; }
@@ -78,8 +78,8 @@
 
   .hp { position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden; }
   .actions { margin-top:32px;display:flex;flex-wrap:wrap;align-items:center;gap:16px; }
-  .btn-primary { display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--orange);color:#fff;border:none;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;letter-spacing:.05em;padding:17px 34px;border-radius:2px;cursor:pointer;transition:background .2s,transform .2s;min-width:240px; }
-  .btn-primary:hover:not(:disabled) { background:var(--orange2);transform:translateY(-2px); }
+  .btn-primary { display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--btn);color:#fff;border:none;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;letter-spacing:.05em;padding:17px 34px;border-radius:2px;cursor:pointer;transition:background .2s,transform .2s;min-width:240px; }
+  .btn-primary:hover:not(:disabled) { background:var(--btn2);transform:translateY(-2px); }
   .btn-primary:disabled { opacity:.55;cursor:not-allowed;transform:none; }
   .spinner { width:15px;height:15px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
@@ -93,7 +93,7 @@
   .done p { font-size:14.5px;color:var(--muted);line-height:1.75;margin-bottom:12px; }
 
   footer { position:relative;z-index:5;background:var(--mid);border-top:1px solid var(--line);padding:clamp(28px,4vh,44px) clamp(24px,6vw,80px); }
-  .footer-copy { font-size:11px;color:rgba(143,165,190,.45);letter-spacing:.05em;line-height:1.8; }
+  .footer-copy { font-size:11px;color:rgba(143,165,190,.85);letter-spacing:.05em;line-height:1.8; }
 
   @keyframes fadeUp { from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)} }
   @media(max-width:600px){ .actions .btn-primary{width:100%} }
@@ -207,7 +207,7 @@
     <h3>Ricevuto, grazie</h3>
     <p id="doneTesto">La tua segnalazione è salvata: la direzione la riceve stasera, insieme alle altre della giornata. Non sappiamo chi l'ha scritta, e va bene così.</p>
     <p id="doneContatto" style="display:none">Hai lasciato un recapito: ti risponderemo lì appena possibile.</p>
-    <p style="color:rgba(143,165,190,.6);font-size:13px;margin-bottom:0">Puoi chiudere questa pagina. Se più avanti vorrai aggiungere qualcosa, riapri il modulo e scrivi di nuovo.</p>
+    <p style="color:rgba(143,165,190,.85);font-size:13px;margin-bottom:0">Puoi chiudere questa pagina. Se più avanti vorrai aggiungere qualcosa, riapri il modulo e scrivi di nuovo.</p>
   </div>
 </section>
 
